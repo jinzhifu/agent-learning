@@ -1,0 +1,84 @@
+metrics_to_run:
+  - custom_response_quality
+  - route_accuracy
+
+thresholds:
+  custom_response_quality: 4
+  route_accuracy: 1.0
+
+custom_metrics:
+  # Default: local LLM-as-judge (see response_quality.py). Runs in-process via
+  # google-genai on Gemini platform (ADC) or Google AI Studio (GEMINI_API_KEY).
+  - name: custom_response_quality
+    custom_function_file: response_quality.py
+  - name: route_accuracy
+    custom_function: |
+      def evaluate(instance):
+          expected = instance.get("expected_route")
+          if not expected:
+              return {"score": 1.0, "explanation": "No expected_route specified."}
+          turns = (instance.get("agent_data") or {}).get("turns", [])
+          events = [
+              event
+              for turn in turns
+              for event in (turn.get("events") or [])
+          ]
+          func_calls = [
+              part.get("function_call", {}).get("name")
+              for event in events
+              for part in ((event.get("content") or {}).get("parts") or [])
+              if isinstance(part, dict) and isinstance(part.get("function_call"), dict)
+          ]
+          authors = {
+              event.get("author")
+              for event in events
+              if isinstance(event, dict) and event.get("author")
+          }
+          response = instance.get("response") or {}
+          parts = response.get("parts") or [] if isinstance(response, dict) else []
+          final_text = " ".join(
+              p.get("text", "") for p in parts if isinstance(p, dict)
+          )
+          has_hitl_pause = "adk_request_input" in func_calls
+          has_alert_tool = "emit_expense_alert" in func_calls
+          is_auto_approved = "automatically approved" in final_text.lower()
+          is_rejected = "was rejected" in final_text.lower()
+
+          if expected == "auto_approve":
+              passed = is_auto_approved and not has_hitl_pause and not has_alert_tool
+          elif expected == "review_agent":
+              passed = (
+                  has_hitl_pause
+                  and has_alert_tool
+                  and not is_auto_approved
+                  and "review_agent" in authors
+              )
+          elif expected == "deep_review_agent":
+              passed = (
+                  has_hitl_pause
+                  and has_alert_tool
+                  and not is_auto_approved
+                  and "deep_review_agent" in authors
+              )
+          elif expected == "reject_invalid":
+              passed = (
+                  is_rejected
+                  and not has_hitl_pause
+                  and not has_alert_tool
+                  and not is_auto_approved
+              )
+          else:
+              passed = not has_hitl_pause and not is_auto_approved
+          return {
+              "score": 1.0 if passed else 0.0,
+              "explanation": (
+                  f"expected_route={expected}, authors={sorted(authors)}, "
+                  f"func_calls={func_calls}, is_auto_approved={is_auto_approved}, "
+                  f"is_rejected={is_rejected}."
+              ),
+          }
+  - name: agent_turn_count
+    custom_function: |
+      def evaluate(instance):
+          turns = (instance.get("agent_data") or {}).get("turns", [])
+          return {'score': len(turns)}

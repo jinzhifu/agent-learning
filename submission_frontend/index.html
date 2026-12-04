@@ -1,0 +1,1805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ambient Expense · Manager Approval Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Outfit:wght@500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      --bg-canvas: #050812;
+      --bg-surface: rgba(15, 23, 42, 0.58);
+      --bg-surface-strong: rgba(15, 23, 42, 0.84);
+      --bg-surface-hover: rgba(23, 33, 58, 0.72);
+      --bg-inset: rgba(6, 11, 24, 0.56);
+      --border-subtle: rgba(148, 163, 184, 0.14);
+      --border-strong: rgba(148, 163, 184, 0.28);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-indigo: #6366f1;
+      --accent-cyan: #22d3ee;
+      --accent-emerald: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-rose: #f43f5e;
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --shadow-glass: 0 20px 50px -20px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      --transition-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    /* Ambient atmospheric radial glows */
+    .ambient-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .glow-orb {
+      position: absolute;
+      border-radius: 9999px;
+      filter: blur(110px);
+      opacity: 0.42;
+      animation: floatGlow 16s ease-in-out infinite alternate;
+    }
+
+    .glow-orb.indigo {
+      width: 640px;
+      height: 640px;
+      top: -210px;
+      left: -140px;
+      background: radial-gradient(circle, rgba(99, 102, 241, 0.65), rgba(99, 102, 241, 0));
+    }
+
+    .glow-orb.cyan {
+      width: 560px;
+      height: 560px;
+      top: -120px;
+      right: -120px;
+      background: radial-gradient(circle, rgba(34, 211, 238, 0.45), rgba(34, 211, 238, 0));
+      animation-delay: -5s;
+    }
+
+    .glow-orb.emerald {
+      width: 520px;
+      height: 520px;
+      bottom: -240px;
+      left: 38%;
+      background: radial-gradient(circle, rgba(16, 185, 129, 0.28), rgba(16, 185, 129, 0));
+      animation-delay: -9s;
+    }
+
+    .grid-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(148, 163, 184, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.035) 1px, transparent 1px);
+      background-size: 48px 48px;
+      mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 40%, transparent 100%);
+    }
+
+    @keyframes floatGlow {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(28px, 24px) scale(1.08); }
+    }
+
+    .shell {
+      position: relative;
+      z-index: 1;
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 28px 24px 72px;
+    }
+
+    /* Glass surface primitive */
+    .glass {
+      background: var(--bg-surface);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-glass);
+    }
+
+    /* Top Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 18px 22px;
+      border-radius: var(--radius-lg);
+      margin-bottom: 24px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.9), rgba(34, 211, 238, 0.85));
+      box-shadow: 0 10px 28px -8px rgba(99, 102, 241, 0.7), inset 0 1px 1px rgba(255, 255, 255, 0.4);
+      color: #fff;
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      font-family: "Outfit", sans-serif;
+      font-size: 1.32rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+
+    .brand p {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .topbar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .runtime-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 13px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.25);
+      font-size: 0.76rem;
+      color: #a7f3d0;
+      font-family: "JetBrains Mono", monospace;
+    }
+
+    .runtime-pill.error {
+      background: rgba(244, 63, 94, 0.12);
+      border-color: rgba(244, 63, 94, 0.3);
+      color: #fda4af;
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-emerald);
+      box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+      animation: pulse 2s infinite;
+    }
+
+    .runtime-pill.error .pulse-dot {
+      background: var(--accent-rose);
+      animation: none;
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.75); }
+      70% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+
+    .reviewer-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid var(--border-subtle);
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .reviewer-chip input {
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text-primary);
+      font-family: "Inter", sans-serif;
+      font-size: 0.8rem;
+      font-weight: 500;
+      width: 112px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: 1px solid transparent;
+      border-radius: 12px;
+      font-family: "Inter", sans-serif;
+      font-size: 0.83rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.22s var(--transition-smooth);
+      user-select: none;
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      transform: none !important;
+    }
+
+    .btn-glass {
+      padding: 8px 14px;
+      background: rgba(30, 41, 59, 0.65);
+      border-color: var(--border-subtle);
+      color: var(--text-primary);
+    }
+
+    .btn-glass:hover:not(:disabled) {
+      background: rgba(51, 65, 85, 0.72);
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+    }
+
+    .btn-glass.active {
+      background: rgba(99, 102, 241, 0.22);
+      border-color: rgba(129, 140, 248, 0.45);
+      color: #c7d2fe;
+    }
+
+    .spin {
+      animation: spin 0.9s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .kpi-card {
+      padding: 18px 20px;
+      border-radius: var(--radius-md);
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.25s var(--transition-smooth), border-color 0.25s ease;
+    }
+
+    .kpi-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--border-strong);
+    }
+
+    .kpi-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .kpi-value {
+      font-family: "Outfit", sans-serif;
+      font-size: 1.95rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      margin-top: 8px;
+      line-height: 1.1;
+    }
+
+    .kpi-sub {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    .kpi-accent {
+      position: absolute;
+      inset: auto 0 0 0;
+      height: 2px;
+      opacity: 0.75;
+    }
+
+    /* Toolbar */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+
+    .search-box {
+      position: relative;
+      flex: 1 1 300px;
+      max-width: 440px;
+    }
+
+    .search-box svg {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 11px 16px 11px 42px;
+      border-radius: 13px;
+      background: var(--bg-surface);
+      backdrop-filter: blur(18px);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-family: "Inter", sans-serif;
+      font-size: 0.86rem;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .search-box input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .search-box input:focus {
+      border-color: rgba(99, 102, 241, 0.65);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.16);
+    }
+
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .filter-pill {
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s var(--transition-smooth);
+    }
+
+    .filter-pill:hover {
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+
+    .filter-pill.active {
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.3), rgba(34, 211, 238, 0.22));
+      border-color: rgba(129, 140, 248, 0.55);
+      color: #fff;
+    }
+
+    /* Cards Grid */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(460px, 1fr));
+      gap: 20px;
+    }
+
+    .approval-card {
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      transition: transform 0.3s var(--transition-smooth), border-color 0.3s ease, box-shadow 0.3s ease, opacity 0.35s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .approval-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(400px circle at top right, rgba(99, 102, 241, 0.1), transparent 65%);
+      pointer-events: none;
+    }
+
+    .approval-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(148, 163, 184, 0.28);
+      box-shadow: 0 28px 60px -22px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    .approval-card.resolving-exit {
+      opacity: 0;
+      transform: scale(0.95) translateY(-10px);
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .badge-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      border: 1px solid transparent;
+    }
+
+    .badge-mono {
+      font-family: "JetBrains Mono", monospace;
+      background: rgba(99, 102, 241, 0.14);
+      border-color: rgba(129, 140, 248, 0.3);
+      color: #c7d2fe;
+    }
+
+    .badge-cat {
+      background: rgba(148, 163, 184, 0.12);
+      border-color: rgba(148, 163, 184, 0.2);
+      color: #e2e8f0;
+      text-transform: capitalize;
+    }
+
+    .badge-risk-low {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.32);
+      color: #6ee7b7;
+    }
+
+    .badge-risk-medium {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.34);
+      color: #fcd34d;
+    }
+
+    .badge-risk-high {
+      background: rgba(244, 63, 94, 0.16);
+      border-color: rgba(244, 63, 94, 0.38);
+      color: #fda4af;
+    }
+
+    .timestamp-text {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .card-hero {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .expense-title {
+      font-family: "Outfit", sans-serif;
+      font-size: 1.16rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.25;
+    }
+
+    .expense-sub {
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+      margin-top: 4px;
+      line-height: 1.45;
+    }
+
+    .amount-block {
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .amount-value {
+      font-family: "Outfit", sans-serif;
+      font-size: 1.85rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      background: linear-gradient(180deg, #ffffff 0%, #cbd5e1 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      line-height: 1.05;
+    }
+
+    .amount-currency {
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .meta-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-inset);
+      border: 1px solid rgba(148, 163, 184, 0.1);
+    }
+
+    .meta-item {
+      min-width: 0;
+    }
+
+    .meta-label {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+
+    .meta-val {
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: #e2e8f0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .meta-val.receipt-ok { color: #6ee7b7; }
+    .meta-val.receipt-miss { color: #fda4af; }
+
+    .flags-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .flag-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 8px 11px;
+      border-radius: 10px;
+      background: rgba(245, 158, 11, 0.09);
+      border: 1px solid rgba(245, 158, 11, 0.24);
+      font-size: 0.78rem;
+      color: #fde68a;
+      line-height: 1.4;
+    }
+
+    .review-box {
+      padding: 13px 15px;
+      border-radius: var(--radius-sm);
+      background: rgba(15, 23, 42, 0.52);
+      border: 1px solid rgba(99, 102, 241, 0.22);
+    }
+
+    .review-box-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #a5b4fc;
+    }
+
+    .review-content {
+      font-size: 0.81rem;
+      color: #cbd5e1;
+      line-height: 1.55;
+    }
+
+    .review-content h4 {
+      font-family: "Outfit", sans-serif;
+      font-size: 0.88rem;
+      color: #f8fafc;
+      margin-bottom: 6px;
+    }
+
+    .review-content ul {
+      padding-left: 18px;
+      margin: 4px 0;
+    }
+
+    .review-content li {
+      margin-bottom: 3px;
+    }
+
+    .review-content strong {
+      color: #f1f5f9;
+    }
+
+    .review-content code {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.76rem;
+      background: rgba(99, 102, 241, 0.16);
+      padding: 1px 5px;
+      border-radius: 5px;
+      color: #c7d2fe;
+    }
+
+    .ids-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .id-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.7rem;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: border-color 0.2s ease, color 0.2s ease;
+    }
+
+    .id-chip:hover {
+      border-color: rgba(148, 163, 184, 0.35);
+      color: var(--text-primary);
+    }
+
+    .comment-input {
+      width: 100%;
+      padding: 10px 13px;
+      border-radius: 11px;
+      background: rgba(6, 11, 24, 0.6);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-family: "Inter", sans-serif;
+      font-size: 0.82rem;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .comment-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .comment-input:focus {
+      border-color: rgba(99, 102, 241, 0.6);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+    }
+
+    .card-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: auto;
+    }
+
+    .btn-approve {
+      padding: 11px 16px;
+      background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+      color: #ffffff;
+      box-shadow: 0 10px 24px -10px rgba(16, 185, 129, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    }
+
+    .btn-approve:hover:not(:disabled) {
+      transform: translateY(-1px);
+      filter: brightness(1.08);
+      box-shadow: 0 14px 30px -10px rgba(16, 185, 129, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+
+    .btn-reject {
+      padding: 11px 16px;
+      background: rgba(244, 63, 94, 0.12);
+      border-color: rgba(244, 63, 94, 0.36);
+      color: #fda4af;
+    }
+
+    .btn-reject:hover:not(:disabled) {
+      transform: translateY(-1px);
+      background: linear-gradient(135deg, #e11d48 0%, #f43f5e 100%);
+      border-color: transparent;
+      color: #ffffff;
+      box-shadow: 0 14px 28px -10px rgba(244, 63, 94, 0.7);
+    }
+
+    .spinner {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-top-color: #ffffff;
+      animation: spin 0.7s linear infinite;
+    }
+
+    /* Empty & Skeleton States */
+    .state-panel {
+      grid-column: 1 / -1;
+      padding: 64px 28px;
+      border-radius: var(--radius-lg);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .state-icon {
+      width: 60px;
+      height: 60px;
+      border-radius: 18px;
+      display: grid;
+      place-items: center;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: #34d399;
+      margin-bottom: 4px;
+    }
+
+    .state-panel h2 {
+      font-family: "Outfit", sans-serif;
+      font-size: 1.35rem;
+      font-weight: 700;
+    }
+
+    .state-panel p {
+      max-width: 440px;
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+      line-height: 1.55;
+    }
+
+    .skeleton-card {
+      height: 350px;
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .shimmer {
+      border-radius: 10px;
+      background: linear-gradient(90deg, rgba(30, 41, 59, 0.5) 25%, rgba(51, 65, 85, 0.7) 50%, rgba(30, 41, 59, 0.5) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s infinite linear;
+    }
+
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    /* Slide-out Compliance Review Modal Drawer */
+    .drawer-scrim {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(2, 6, 23, 0.68);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+
+    .drawer-scrim.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .drawer {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      bottom: 14px;
+      width: min(560px, calc(100vw - 28px));
+      z-index: 60;
+      border-radius: 22px;
+      background: rgba(11, 17, 32, 0.9);
+      backdrop-filter: blur(28px);
+      -webkit-backdrop-filter: blur(28px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      box-shadow: -24px 0 80px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      display: flex;
+      flex-direction: column;
+      transform: translateX(calc(100% + 28px));
+      transition: transform 0.42s var(--transition-smooth);
+      overflow: hidden;
+    }
+
+    .drawer.open {
+      transform: translateX(0);
+    }
+
+    .drawer-header {
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .drawer-title {
+      font-family: "Outfit", sans-serif;
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .drawer-close {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: rgba(30, 41, 59, 0.7);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .drawer-close:hover {
+      color: #fff;
+      border-color: var(--border-strong);
+      background: rgba(51, 65, 85, 0.85);
+    }
+
+    .drawer-body {
+      padding: 22px 24px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      flex: 1;
+    }
+
+    .outcome-banner {
+      padding: 18px 20px;
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      border: 1px solid transparent;
+    }
+
+    .outcome-banner.approved {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.18), rgba(6, 182, 212, 0.08));
+      border-color: rgba(16, 185, 129, 0.38);
+    }
+
+    .outcome-banner.rejected {
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.18), rgba(245, 158, 11, 0.08));
+      border-color: rgba(244, 63, 94, 0.38);
+    }
+
+    .outcome-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 13px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .outcome-banner.approved .outcome-icon {
+      background: rgba(16, 185, 129, 0.22);
+      color: #34d399;
+    }
+
+    .outcome-banner.rejected .outcome-icon {
+      background: rgba(244, 63, 94, 0.22);
+      color: #fb7185;
+    }
+
+    .outcome-heading {
+      font-family: "Outfit", sans-serif;
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .outcome-sub {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .compliance-panel {
+      padding: 18px 20px;
+      border-radius: var(--radius-md);
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(99, 102, 241, 0.32);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .compliance-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #a5b4fc;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .compliance-text {
+      font-size: 0.92rem;
+      line-height: 1.65;
+      color: #f1f5f9;
+      white-space: pre-wrap;
+    }
+
+    .audit-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .audit-cell {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--bg-inset);
+      border: 1px solid var(--border-subtle);
+      min-width: 0;
+    }
+
+    .audit-cell .k {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .audit-cell .v {
+      font-size: 0.8rem;
+      font-family: "JetBrains Mono", monospace;
+      color: #e2e8f0;
+      word-break: break-all;
+    }
+
+    details.trace-details {
+      border-radius: 12px;
+      background: rgba(6, 11, 24, 0.7);
+      border: 1px solid var(--border-subtle);
+      overflow: hidden;
+    }
+
+    details.trace-details summary {
+      padding: 12px 14px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    details.trace-details pre {
+      padding: 0 14px 14px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.72rem;
+      line-height: 1.5;
+      color: #93c5fd;
+      overflow-x: auto;
+      max-height: 260px;
+    }
+
+    .drawer-footer {
+      padding: 16px 24px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    /* Toast Notifications */
+    .toast-stack {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 90;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .toast {
+      pointer-events: auto;
+      padding: 11px 18px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(18px);
+      border: 1px solid rgba(148, 163, 184, 0.26);
+      color: #f8fafc;
+      font-size: 0.83rem;
+      font-weight: 500;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65);
+      animation: toastIn 0.28s var(--transition-smooth);
+    }
+
+    .toast.error {
+      border-color: rgba(244, 63, 94, 0.55);
+      color: #fecdd3;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @media (max-width: 960px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .cards-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 540px) {
+      .kpi-grid { grid-template-columns: 1fr; }
+      .meta-strip { grid-template-columns: 1fr; }
+      .audit-grid { grid-template-columns: 1fr; }
+      .card-actions { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-backdrop">
+    <div class="glow-orb indigo"></div>
+    <div class="glow-orb cyan"></div>
+    <div class="glow-orb emerald"></div>
+  </div>
+  <div class="grid-overlay"></div>
+
+  <div class="shell">
+    <!-- Top Header -->
+    <header class="topbar glass">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L2 7l10 5 10-5-10-5z" />
+            <path d="M2 17l10 5 10-5" />
+            <path d="M2 12l10 5 10-5" />
+          </svg>
+        </div>
+        <div>
+          <h1>Ambient Expense · Manager Console</h1>
+          <p>Human-in-the-loop compliance approvals powered by ADK &amp; Agent Runtime</p>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div id="runtimePill" class="runtime-pill">
+          <span class="pulse-dot"></span>
+          <span id="runtimeLabel">Connecting to Agent Runtime…</span>
+        </div>
+
+        <label class="reviewer-chip" title="Name recorded on compliance audit log">
+          <span>Reviewer:</span>
+          <input id="reviewerInput" type="text" value="Manager" maxlength="80" />
+        </label>
+
+        <button id="autoRefreshBtn" class="btn btn-glass" type="button" title="Toggle 15s auto-refresh">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" />
+          </svg>
+          <span>Auto</span>
+        </button>
+
+        <button id="refreshBtn" class="btn btn-glass" type="button">
+          <svg id="refreshIcon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10" />
+            <polyline points="1 20 1 14 7 14" />
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+          </svg>
+          <span>Refresh</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- KPI Strip -->
+    <section class="kpi-grid" aria-label="Approval queue metrics">
+      <div class="kpi-card glass">
+        <div class="kpi-label">Pending Approvals</div>
+        <div id="kpiCount" class="kpi-value">—</div>
+        <div id="kpiSessions" class="kpi-sub">Scanning Vertex AI sessions…</div>
+        <div class="kpi-accent" style="background: linear-gradient(90deg, #6366f1, #22d3ee);"></div>
+      </div>
+
+      <div class="kpi-card glass">
+        <div class="kpi-label">Pending Exposure</div>
+        <div id="kpiExposure" class="kpi-value">—</div>
+        <div class="kpi-sub">Awaiting manager sign-off (USD)</div>
+        <div class="kpi-accent" style="background: linear-gradient(90deg, #22d3ee, #10b981);"></div>
+      </div>
+
+      <div class="kpi-card glass">
+        <div class="kpi-label">Elevated Risk</div>
+        <div id="kpiRisk" class="kpi-value">—</div>
+        <div class="kpi-sub">Medium/high risk or missing receipt</div>
+        <div class="kpi-accent" style="background: linear-gradient(90deg, #f59e0b, #f43f5e);"></div>
+      </div>
+
+      <div class="kpi-card glass">
+        <div class="kpi-label">Resolved This Session</div>
+        <div id="kpiResolved" class="kpi-value">0</div>
+        <div id="kpiResolvedSub" class="kpi-sub">0 approved · 0 rejected</div>
+        <div class="kpi-accent" style="background: linear-gradient(90deg, #10b981, #34d399);"></div>
+      </div>
+    </section>
+
+    <!-- Search & Filter Toolbar -->
+    <section class="toolbar">
+      <div class="search-box">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <input id="searchInput" type="search" placeholder="Filter by expense ID, merchant, submitter, category, session…" />
+      </div>
+
+      <div class="filter-pills" role="tablist" aria-label="Filter expenses">
+        <button class="filter-pill active" data-filter="all" type="button">All Pending</button>
+        <button class="filter-pill" data-filter="high-value" type="button">≥ $500</button>
+        <button class="filter-pill" data-filter="high-risk" type="button">High Risk</button>
+        <button class="filter-pill" data-filter="no-receipt" type="button">Missing Receipt</button>
+      </div>
+    </section>
+
+    <!-- Cards Container -->
+    <main id="cardsGrid" class="cards-grid" aria-live="polite"></main>
+  </div>
+
+  <!-- Slide-out Compliance Review Modal -->
+  <div id="drawerScrim" class="drawer-scrim" aria-hidden="true"></div>
+  <aside id="reviewDrawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+    <div class="drawer-header">
+      <div>
+        <div id="drawerTitle" class="drawer-title">Final Compliance Review</div>
+      </div>
+      <button id="drawerCloseBtn" class="drawer-close" type="button" aria-label="Close compliance review">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+
+    <div id="drawerBody" class="drawer-body"></div>
+
+    <div class="drawer-footer">
+      <button id="drawerDoneBtn" class="btn btn-glass" type="button">Close Review</button>
+    </div>
+  </aside>
+
+  <div id="toastStack" class="toast-stack" aria-live="assertive"></div>
+
+  <script>
+    const state = {
+      items: [],
+      filter: "all",
+      query: "",
+      loading: false,
+      autoRefreshTimer: null,
+      resolvedApproved: 0,
+      resolvedRejected: 0,
+      busySessions: new Set(),
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function formatCurrency(amount, currency = "USD") {
+      try {
+        return new Intl.NumberFormat("en-US", {
+          style: "currency",
+          currency: currency || "USD",
+          minimumFractionDigits: 2,
+        }).format(Number(amount || 0));
+      } catch {
+        return `$${Number(amount || 0).toFixed(2)}`;
+      }
+    }
+
+    function formatRelativeTime(unixSeconds) {
+      if (!unixSeconds) return "Just now";
+      const diffSec = Math.max(0, Math.floor(Date.now() / 1000 - Number(unixSeconds)));
+      if (diffSec < 60) return `${diffSec}s ago`;
+      if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+      if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+      return `${Math.floor(diffSec / 86400)}d ago`;
+    }
+
+    function renderSafeMarkdown(md) {
+      if (!md) return "<p>No review summary provided by agent.</p>";
+      const lines = escapeHtml(md).split(/\r?\n/);
+      let html = "";
+      let inList = false;
+
+      const formatInline = (text) =>
+        text
+          .replace(/`([^`]+)`/g, "<code>$1</code>")
+          .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+          .replace(/\*([^*]+)\*/g, "<em>$1</em>");
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) {
+          if (inList) {
+            html += "</ul>";
+            inList = false;
+          }
+          continue;
+        }
+        if (/^#{1,4}\s+/.test(line)) {
+          if (inList) {
+            html += "</ul>";
+            inList = false;
+          }
+          html += `<h4>${formatInline(line.replace(/^#{1,4}\s+/, ""))}</h4>`;
+        } else if (/^[-*]\s+/.test(line)) {
+          if (!inList) {
+            html += "<ul>";
+            inList = true;
+          }
+          html += `<li>${formatInline(line.replace(/^[-*]\s+/, ""))}</li>`;
+        } else {
+          if (inList) {
+            html += "</ul>";
+            inList = false;
+          }
+          html += `<p>${formatInline(line)}</p>`;
+        }
+      }
+      if (inList) html += "</ul>";
+      return html;
+    }
+
+    function showToast(message, isError = false) {
+      const stack = $("toastStack");
+      const toast = document.createElement("div");
+      toast.className = `toast${isError ? " error" : ""}`;
+      toast.textContent = message;
+      stack.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        toast.style.transform = "translateY(8px)";
+        toast.style.transition = "all 0.25s ease";
+        setTimeout(() => toast.remove(), 260);
+      }, 3600);
+    }
+
+    async function copyText(text, label) {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(`Copied ${label} to clipboard`);
+      } catch {
+        showToast(text);
+      }
+    }
+
+    function renderSkeletons() {
+      const grid = $("cardsGrid");
+      grid.innerHTML = Array.from({ length: 2 })
+        .map(
+          () => `
+          <div class="skeleton-card glass">
+            <div class="shimmer" style="height:24px;width:46%;"></div>
+            <div class="shimmer" style="height:44px;width:82%;"></div>
+            <div class="shimmer" style="height:58px;width:100%;"></div>
+            <div class="shimmer" style="height:96px;width:100%;"></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:auto;">
+              <div class="shimmer" style="height:42px;"></div>
+              <div class="shimmer" style="height:42px;"></div>
+            </div>
+          </div>`
+        )
+        .join("");
+    }
+
+    function getFilteredItems() {
+      return state.items.filter((item) => {
+        if (state.filter === "high-value" && Number(item.amount) < 500) return false;
+        if (state.filter === "high-risk" && item.risk_level !== "high") return false;
+        if (state.filter === "no-receipt" && item.receipt_attached !== false) return false;
+
+        if (state.query) {
+          const hay = [
+            item.expense_id,
+            item.merchant,
+            item.description,
+            item.submitter,
+            item.category,
+            item.session_id,
+            item.interrupt_id,
+            item.user_id,
+          ]
+            .join(" ")
+            .toLowerCase();
+          if (!hay.includes(state.query)) return false;
+        }
+        return true;
+      });
+    }
+
+    function updateKPIs(sessionsScanned = null) {
+      const count = state.items.length;
+      const total = state.items.reduce((acc, i) => acc + Number(i.amount || 0), 0);
+      const elevated = state.items.filter(
+        (i) => i.risk_level === "high" || i.risk_level === "medium" || i.receipt_attached === false
+      ).length;
+
+      $("kpiCount").textContent = String(count);
+      $("kpiExposure").textContent = formatCurrency(total, "USD");
+      $("kpiRisk").textContent = String(elevated);
+      $("kpiResolved").textContent = String(state.resolvedApproved + state.resolvedRejected);
+      $("kpiResolvedSub").textContent = `${state.resolvedApproved} approved · ${state.resolvedRejected} rejected`;
+      if (sessionsScanned !== null) {
+        $("kpiSessions").textContent = `Scanned ${sessionsScanned} Vertex AI session${sessionsScanned === 1 ? "" : "s"}`;
+      }
+    }
+
+    function renderCards() {
+      const grid = $("cardsGrid");
+      const visible = getFilteredItems();
+
+      if (visible.length === 0) {
+        const isFiltered = state.items.length > 0;
+        grid.innerHTML = `
+          <div class="state-panel glass">
+            <div class="state-icon">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+            </div>
+            <h2>${isFiltered ? "No matching expenses" : "All caught up"}</h2>
+            <p>
+              ${
+                isFiltered
+                  ? "No pending expense approvals match your active search or filter criteria."
+                  : "There are currently zero unresolved human-in-the-loop expense approvals waiting on Agent Runtime."
+              }
+            </p>
+          </div>`;
+        return;
+      }
+
+      grid.innerHTML = visible
+        .map((item) => {
+          const riskClass =
+            item.risk_level === "high"
+              ? "badge-risk-high"
+              : item.risk_level === "low"
+                ? "badge-risk-low"
+                : "badge-risk-medium";
+          const riskLabel =
+            item.risk_level === "high"
+              ? "High Risk"
+              : item.risk_level === "low"
+                ? "Low Risk"
+                : "Medium Risk";
+          const flagsHtml = (item.policy_flags || [])
+            .map(
+              (flag) => `
+              <div class="flag-item">
+                <svg width="15" height="15" style="flex-shrink:0;margin-top:2px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                  <line x1="12" y1="9" x2="12" y2="13" />
+                  <line x1="12" y1="17" x2="12.01" y2="17" />
+                </svg>
+                <span>${escapeHtml(flag)}</span>
+              </div>`
+            )
+            .join("");
+
+          const titleText = item.merchant || item.description || `Expense ${item.expense_id}`;
+          const subtitleText = item.merchant && item.description ? item.description : item.message;
+          const busy = state.busySessions.has(item.session_id);
+
+          return `
+            <article class="approval-card glass" data-session-id="${escapeHtml(item.session_id)}">
+              <div class="card-top">
+                <div class="badge-row">
+                  <span class="badge badge-mono">${escapeHtml(item.expense_id)}</span>
+                  <span class="badge badge-cat">${escapeHtml(item.category)}</span>
+                  <span class="badge ${riskClass}">${riskLabel}</span>
+                </div>
+                <span class="timestamp-text">${formatRelativeTime(item.last_update_time || item.event_timestamp)}</span>
+              </div>
+
+              <div class="card-hero">
+                <div>
+                  <div class="expense-title">${escapeHtml(titleText)}</div>
+                  <div class="expense-sub">${escapeHtml(subtitleText)}</div>
+                </div>
+                <div class="amount-block">
+                  <div class="amount-value">${formatCurrency(item.amount, item.currency)}</div>
+                  <div class="amount-currency">${escapeHtml(item.currency || "USD")}</div>
+                </div>
+              </div>
+
+              <div class="meta-strip">
+                <div class="meta-item">
+                  <div class="meta-label">Submitter</div>
+                  <div class="meta-val" title="${escapeHtml(item.submitter)}">${escapeHtml(item.submitter)}</div>
+                </div>
+                <div class="meta-item">
+                  <div class="meta-label">Expense Date</div>
+                  <div class="meta-val">${escapeHtml(item.date || "—")}</div>
+                </div>
+                <div class="meta-item">
+                  <div class="meta-label">Receipt</div>
+                  <div class="meta-val ${item.receipt_attached ? "receipt-ok" : "receipt-miss"}">
+                    ${item.receipt_attached ? "Verified" : "Missing"}
+                  </div>
+                </div>
+              </div>
+
+              ${flagsHtml ? `<div class="flags-list">${flagsHtml}</div>` : ""}
+
+              <div class="review-box">
+                <div class="review-box-header">
+                  <span>AI Review Agent Assessment</span>
+                  <span>Paused · HITL</span>
+                </div>
+                <div class="review-content">${renderSafeMarkdown(item.review_summary)}</div>
+              </div>
+
+              <div class="ids-bar">
+                <button class="id-chip" type="button" onclick="copyText('${escapeHtml(item.session_id)}', 'session ID')">
+                  session: ${escapeHtml(item.session_id)}
+                </button>
+                <button class="id-chip" type="button" onclick="copyText('${escapeHtml(item.interrupt_id)}', 'interrupt ID')">
+                  interrupt: ${escapeHtml(item.interrupt_id)}
+                </button>
+                <span class="id-chip" style="cursor:default;">owner: ${escapeHtml(item.user_id)}</span>
+              </div>
+
+              <input
+                class="comment-input"
+                type="text"
+                placeholder="Optional compliance note for audit log…"
+                data-comment-for="${escapeHtml(item.session_id)}"
+                ${busy ? "disabled" : ""}
+              />
+
+              <div class="card-actions">
+                <button
+                  class="btn btn-approve"
+                  type="button"
+                  data-action="approve"
+                  data-session-id="${escapeHtml(item.session_id)}"
+                  data-interrupt-id="${escapeHtml(item.interrupt_id)}"
+                  ${busy ? "disabled" : ""}
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                  <span>Approve Expense</span>
+                </button>
+
+                <button
+                  class="btn btn-reject"
+                  type="button"
+                  data-action="reject"
+                  data-session-id="${escapeHtml(item.session_id)}"
+                  data-interrupt-id="${escapeHtml(item.interrupt_id)}"
+                  ${busy ? "disabled" : ""}
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                  </svg>
+                  <span>Reject Expense</span>
+                </button>
+              </div>
+            </article>`;
+        })
+        .join("");
+    }
+
+    async function fetchPending(silent = false) {
+      if (state.loading) return;
+      state.loading = true;
+      $("refreshIcon").classList.add("spin");
+      if (!silent && state.items.length === 0) {
+        renderSkeletons();
+      }
+
+      try {
+        const res = await fetch("/api/pending");
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || `HTTP ${res.status}`);
+        }
+
+        state.items = data.pending || [];
+        $("runtimePill").classList.remove("error");
+        $("runtimeLabel").textContent = `${data.project_id} · ${data.location} · #${String(data.agent_engine_id).slice(-6)}`;
+        updateKPIs(data.sessions_scanned ?? 0);
+        renderCards();
+      } catch (err) {
+        $("runtimePill").classList.add("error");
+        $("runtimeLabel").textContent = "Agent Runtime disconnected";
+        showToast(`Failed to load pending approvals: ${err.message}`, true);
+        if (state.items.length === 0) {
+          $("cardsGrid").innerHTML = `
+            <div class="state-panel glass">
+              <div class="state-icon" style="background:rgba(244,63,94,0.14);border-color:rgba(244,63,94,0.34);color:#fb7185;">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="12" y1="8" x2="12" y2="12" />
+                  <line x1="12" y1="16" x2="12.01" y2="16" />
+                </svg>
+              </div>
+              <h2>Unable to reach Vertex AI sessions</h2>
+              <p>${escapeHtml(err.message)}</p>
+            </div>`;
+        }
+      } finally {
+        state.loading = false;
+        $("refreshIcon").classList.remove("spin");
+      }
+    }
+
+    function openComplianceDrawer(result, originalItem) {
+      const isApproved = result.status === "approved" || result.approved === true;
+      const body = $("drawerBody");
+      const expenseId = result.expense_id || originalItem?.expense_id || "Expense";
+      const amountText = originalItem ? formatCurrency(originalItem.amount, originalItem.currency) : "";
+
+      body.innerHTML = `
+        <div class="outcome-banner ${isApproved ? "approved" : "rejected"}">
+          <div class="outcome-icon">
+            ${
+              isApproved
+                ? `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>`
+                : `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>`
+            }
+          </div>
+          <div>
+            <div class="outcome-heading">
+              ${escapeHtml(expenseId)} ${isApproved ? "Approved" : "Rejected"}
+            </div>
+            <div class="outcome-sub">
+              ${amountText ? `${escapeHtml(amountText)} · ` : ""}Resumed on Agent Runtime and logged for compliance
+            </div>
+          </div>
+        </div>
+
+        <div class="compliance-panel">
+          <div class="compliance-label">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            </svg>
+            <span>Agent Final Compliance Review</span>
+          </div>
+          <div class="compliance-text">${escapeHtml(result.final_review)}</div>
+        </div>
+
+        <div class="audit-grid">
+          <div class="audit-cell">
+            <div class="k">Session ID</div>
+            <div class="v">${escapeHtml(result.session_id)}</div>
+          </div>
+          <div class="audit-cell">
+            <div class="k">Interrupt ID</div>
+            <div class="v">${escapeHtml(result.interrupt_id)}</div>
+          </div>
+          <div class="audit-cell">
+            <div class="k">Reviewer</div>
+            <div class="v">${escapeHtml(result.reviewer || "Manager")}</div>
+          </div>
+          <div class="audit-cell">
+            <div class="k">Runtime User ID</div>
+            <div class="v">${escapeHtml(result.user_id || "default-user")}</div>
+          </div>
+          <div class="audit-cell">
+            <div class="k">Audit Timestamp</div>
+            <div class="v">${escapeHtml(result.audit_timestamp || new Date().toISOString())}</div>
+          </div>
+          <div class="audit-cell">
+            <div class="k">Events Streamed</div>
+            <div class="v">${escapeHtml(String(result.event_count ?? 0))}</div>
+          </div>
+        </div>
+
+        ${
+          result.comment
+            ? `<div class="audit-cell"><div class="k">Manager Note</div><div class="v" style="font-family:Inter,sans-serif;">${escapeHtml(result.comment)}</div></div>`
+            : ""
+        }
+
+        <details class="trace-details">
+          <summary>Inspect Agent Runtime Response Events (${escapeHtml(String(result.event_count ?? 0))})</summary>
+          <pre>${escapeHtml(JSON.stringify(result.events || [], null, 2))}</pre>
+        </details>
+      `;
+
+      $("drawerScrim").classList.add("open");
+      $("reviewDrawer").classList.add("open");
+      $("drawerScrim").setAttribute("aria-hidden", "false");
+    }
+
+    function closeComplianceDrawer() {
+      $("drawerScrim").classList.remove("open");
+      $("reviewDrawer").classList.remove("open");
+      $("drawerScrim").setAttribute("aria-hidden", "true");
+    }
+
+    async function handleAction(button) {
+      const sessionId = button.dataset.sessionId;
+      const interruptId = button.dataset.interruptId;
+      const approved = button.dataset.action === "approve";
+      const card = button.closest(".approval-card");
+      const originalItem = state.items.find((i) => i.session_id === sessionId);
+      const commentInput = card.querySelector(`[data-comment-for="${CSS.escape(sessionId)}"]`);
+      const comment = commentInput ? commentInput.value.trim() : "";
+      const reviewer = $("reviewerInput").value.trim() || "Manager";
+
+      state.busySessions.add(sessionId);
+      const buttons = card.querySelectorAll(".card-actions button");
+      buttons.forEach((b) => (b.disabled = true));
+      if (commentInput) commentInput.disabled = true;
+
+      const originalBtnHtml = button.innerHTML;
+      button.innerHTML = `<span class="spinner"></span><span>${approved ? "Approving…" : "Rejecting…"}</span>`;
+
+      try {
+        const res = await fetch(`/api/action/${encodeURIComponent(sessionId)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            interrupt_id: interruptId,
+            approved,
+            reviewer,
+            comment,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || `HTTP ${res.status}`);
+        }
+
+        if (approved) state.resolvedApproved += 1;
+        else state.resolvedRejected += 1;
+
+        card.classList.add("resolving-exit");
+        setTimeout(() => {
+          state.items = state.items.filter(
+            (i) => !(i.session_id === sessionId && i.interrupt_id === interruptId)
+          );
+          updateKPIs();
+          renderCards();
+        }, 300);
+
+        openComplianceDrawer(data, originalItem);
+      } catch (err) {
+        showToast(err.message, true);
+        button.innerHTML = originalBtnHtml;
+        buttons.forEach((b) => (b.disabled = false));
+        if (commentInput) commentInput.disabled = false;
+      } finally {
+        state.busySessions.delete(sessionId);
+      }
+    }
+
+    // Event wiring
+    $("cardsGrid").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-action]");
+      if (btn) handleAction(btn);
+    });
+
+    $("refreshBtn").addEventListener("click", () => fetchPending(false));
+
+    $("autoRefreshBtn").addEventListener("click", () => {
+      const btn = $("autoRefreshBtn");
+      if (state.autoRefreshTimer) {
+        clearInterval(state.autoRefreshTimer);
+        state.autoRefreshTimer = null;
+        btn.classList.remove("active");
+        showToast("Auto-refresh paused");
+      } else {
+        state.autoRefreshTimer = setInterval(() => fetchPending(true), 15000);
+        btn.classList.add("active");
+        showToast("Auto-refresh enabled (every 15s)");
+      }
+    });
+
+    $("searchInput").addEventListener("input", (e) => {
+      state.query = e.target.value.trim().toLowerCase();
+      renderCards();
+    });
+
+    document.querySelectorAll(".filter-pill").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        document.querySelectorAll(".filter-pill").forEach((p) => p.classList.remove("active"));
+        pill.classList.add("active");
+        state.filter = pill.dataset.filter;
+        renderCards();
+      });
+    });
+
+    const savedReviewer = localStorage.getItem("expense_dashboard_reviewer");
+    if (savedReviewer) $("reviewerInput").value = savedReviewer;
+    $("reviewerInput").addEventListener("change", (e) => {
+      localStorage.setItem("expense_dashboard_reviewer", e.target.value.trim() || "Manager");
+    });
+
+    $("drawerScrim").addEventListener("click", closeComplianceDrawer);
+    $("drawerCloseBtn").addEventListener("click", closeComplianceDrawer);
+    $("drawerDoneBtn").addEventListener("click", closeComplianceDrawer);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeComplianceDrawer();
+    });
+
+    // Initial load
+    fetchPending(false);
+  </script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+name: ambient-expense-agent
+acli_version: 1.16.0
+agent_directory: app
+region: us-east1
+base_template: adk_python
+generated_at: '2026-12-04T05:17:04.806544+00:00'
+language: python
+framework: google-adk
+create_params:
+  root_agent_name: ambient_expense_agent
+  app_name: app
+  deployment_target: agent_runtime
+  cicd_runner: skip
+  is_a2a: true
+  agent_gateway: false
+  agent_guidance_filename: GEMINI.md
+  agent_runtime:
+    identity_default: agent_identity
+  cloud_run:
+    identity_default: agent_identity
